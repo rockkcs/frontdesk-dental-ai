@@ -466,3 +466,18 @@ test('Dubai keeps checking UAE numbers even if the clinic lists an Indian contac
   if (!(ok.booking && ok.booking.slots.slots.length)) { console.error('FAIL: buttons after ok'); process.exitCode = 1; }
   else console.log('ok - "ok" keeps the time buttons');
 }
+
+// A confirmed booking stays known after staff reply or "Added to diary", until its day has passed.
+{
+  const S = require('../lib/store');
+  const t = (status, date) => ({ kind: 'booking', status, booking_state: 'confirmed', booking_slots: { date, chosen: { time: '10:00 am' } } });
+  const checks = [
+    [S.bookingActive(t('answered', '2026-12-18'), '2026-12-17'), true],
+    [S.bookingActive(t('closed', '2026-12-18'), '2026-12-17'), true],
+    [S.bookingActive(t('answered', '2026-12-16'), '2026-12-17'), false],
+    [S.bookingActive({ kind: 'booking', status: 'answered', booking_state: 'slots_offered' }, '2026-12-17'), false],
+    [S.bookingActive({ kind: 'booking', status: 'needs human', booking_state: 'slots_offered' }, '2026-12-17'), true]
+  ];
+  const bad = checks.filter(([a, b]) => a !== b).length;
+  if (bad) { console.error('FAIL: bookingActive', bad); process.exitCode = 1; } else console.log('ok - confirmed booking stays known after staff reply');
+}

@@ -23,11 +23,14 @@ module.exports = async (req, res) => {
 
   // What happened earlier in this chat (only for a real chat, never for the shared "anonymous" id).
   const ctx = {};
+  // Today's date at the clinic (India +5:30, Dubai +4).
+  const offset = Number((clinic.clinic && clinic.clinic.utc_offset_hours) != null ? clinic.clinic.utc_offset_hours : 5.5);
+  const today = new Date(Date.now() + offset * 3600000).toISOString().slice(0, 10);
   if (patient !== 'anonymous') {
     try {
       if (recentRes.status !== 'fulfilled') throw recentRes.reason;
       const recent = recentRes.value;
-      const ob = recent.find((t) => (t.kind === 'booking' || t.kind === 'booking_update' || t.kind === 'booking_confirmed') && t.status === 'needs human' && Date.now() - new Date(t.created_at).getTime() < 7 * 86400000);
+      const ob = recent.find((t) => store.bookingActive(t, today) && Date.now() - new Date(t.created_at).getTime() < 30 * 86400000);
       if (ob) ctx.openBooking = { id: ob.id, requested_time: ob.requested_time && ob.requested_time !== 'not given' ? ob.requested_time : null, phone: ob.patient_phone || null, name: ob.patient_name || null, state: ob.booking_state || null, slots: ob.booking_slots || null };
       if (recent[0]) ctx.lastKind = recent[0].kind;
     } catch (e) { /* no context: answer as a fresh chat */ }
@@ -54,7 +57,7 @@ module.exports = async (req, res) => {
     // another open booking (from any chat), close this one as a duplicate and point to that one.
     if (r.contact && r.contact.phone) {
       const own = r.ticket_ref || null;
-      const other = await store.findOpenBookingByPhone(r.contact.phone, own, region);
+      const other = await store.findOpenBookingByPhone(r.contact.phone, own, region, today);
       if (other) {
         const T = require('../lib/lang').T[r.lang] || require('../lib/lang').T.en;
         const done = other.booking_state === 'confirmed' && other.booking_slots && other.booking_slots.chosen;
