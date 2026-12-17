@@ -421,3 +421,12 @@ test('a bad number in the first booking message: slots still offered, number not
   assert.strictEqual(r.booking.state, 'slots_offered');
   assert.ok(!r.contact && r.text.includes('does not look like a valid Indian phone number'), r.text);
 });
+
+test('after confirming, a corrected number replaces the old one', () => {
+  const r1 = answer('Book me Saturday evening', clinic);
+  const ob = { id: 1, state: 'confirmed', slots: { ...r1.booking.slots, chosen: r1.booking.slots.slots[0] }, phone: '98452318888', name: 'Raj' };
+  const r = answer('Raj 98765 43210', clinic, { openBooking: ob });
+  assert.ok(r.text.includes('Phone: 98765 43210') && !r.text.includes('98452318888'), r.text);
+  assert.strictEqual(r.contact.phone, '98765 43210');
+  assert.strictEqual(r.ticket_ref, 1);
+});
