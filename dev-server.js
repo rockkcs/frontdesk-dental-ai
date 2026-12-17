@@ -23,6 +23,8 @@ http.createServer((req, res) => {
     return;
   }
   let p = u.pathname === '/' ? '/index.html' : u.pathname.replace(/\/+$/, '');
+  if (p === '/dubai') p = '/index.html';
+  if (p === '/dubai/staff') p = '/staff.html';
   if (!path.extname(p)) p += '.html';
   const file = path.join(__dirname, 'public', path.normalize(p).replace(/^(\.\.[\/\\])+/, ''));
   if (!file.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(file)) { res.statusCode = 404; return res.end('Not found'); }

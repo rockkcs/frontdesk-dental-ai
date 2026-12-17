@@ -1,5 +1,19 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
-  "functions": { "api/*.js": { "maxDuration": 20 } }
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 20
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/dubai",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dubai/staff",
+      "destination": "/staff.html"
+    }
+  ]
 }

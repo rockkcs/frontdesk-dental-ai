@@ -148,3 +148,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .field-name { display: block; font-size: 0.8rem; color: var(--muted); text-transform: capitalize; }
 .raw { margin-top: 14px; }
 #clinic-json { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; white-space: pre; overflow: auto; }
+
+.region-switch { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
+.region-switch a { color: var(--brand); }
+.region-switch a[aria-current="page"] { font-weight: 700; text-decoration: none; color: var(--ink); }

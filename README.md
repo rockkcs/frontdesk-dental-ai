@@ -9,6 +9,8 @@ If it is not sure, it opens a ticket for staff. It works with no AI key at all.
 |---|---|
 | `/` | Patient chat. `/?q=your question` asks that question when the page opens. |
 | `/staff` | All tickets with status, age and priority. Reply to a patient, close a ticket, edit clinic data. |
+| `/dubai` | The Dubai clinic's chat (AED prices, UAE numbers, Dubai address, UAE insurers). `/dubai?q=...` works too. |
+| `/dubai/staff` | The Dubai clinic's tickets and clinic data. |
 | `/api/health` | Shows if the AI key and the store are switched on. Never shows a key. |
 
 ## How an answer is made
@@ -51,3 +53,21 @@ To test the no-key run, remove `GEMINI_API_KEY` and `DEEPSEEK_API_KEY` in Vercel
 | `public/` | The two pages, one stylesheet |
 | `data/clinic-data.json` | Starting clinic data, and the fallback if the store is down |
 | `test/` | The 8 sample checks, extra checks, and a second made-up clinic |
+
+## Booking
+
+1. The patient asks to book ("book me tomorrow evening"). A ticket opens at once with the time asked.
+2. The bot offers 2 or 3 demo times on that day, worked out from the clinic hours (no real calendar).
+   A closed or emergencies-only day moves to the next open day, with a note.
+3. The patient replies 1, 2 or 3 (or the time). The bot asks for name and phone number.
+4. The bot confirms with date, time and clinic name. Staff see "(confirmed)" on the ticket.
+
+## Two clinic versions
+
+| Version | Data file | Clinic data row in Supabase |
+|---|---|---|
+| India (default) | `data/clinic-data.json` | `fd_clinic` id 1 |
+| Dubai | `data/clinic-data-dubai.json` | `fd_clinic` id 2 |
+
+The Dubai clinic is a made-up demo: prices, phone numbers and the building are not real.
+`clinic.utc_offset_hours` sets the clinic's time zone for "today" and "tomorrow" (India time if missing).

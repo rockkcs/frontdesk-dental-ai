@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
       const t = await store.setStatus(b.id, String(b.status || ''));
       return send(res, 200, { ok: true, ticket: t });
     }
-    const tickets = await store.listTickets();
+    const tickets = await store.listTickets(req.query && req.query.region);
     send(res, 200, { tickets, shared_store: store.hasStore(), now: new Date().toISOString() });
   } catch (e) {
     console.error('tickets failed:', e.message);

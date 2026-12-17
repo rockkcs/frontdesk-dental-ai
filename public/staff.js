@@ -1,6 +1,11 @@
 // Staff page: the ticket list, replies, closing, ageing and priority, and the clinic data editor.
 (function () {
   var queue = document.getElementById('ticket-queue');
+  // India is the default version; /dubai/staff shows the Dubai clinic's tickets and data.
+  var region = /^\/dubai(\/|$)/.test(window.location.pathname) || new URLSearchParams(window.location.search).get('region') === 'dubai' ? 'dubai' : 'india';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-region-link]'), function (a) {
+    if (a.getAttribute('data-region-link') === region) a.setAttribute('aria-current', 'page');
+  });
   var sortSel = document.getElementById('sort-by');
   var nodes = {};       // ticket id -> element
   var latest = [];
@@ -43,7 +48,7 @@
     var c = el('p', 'line contact'); c.appendChild(el('b', null, 'Contact: ')); c.appendChild(el('span', 'contact-text'));
     a.appendChild(c);
     if (t.requested_time) {
-      var bk = el('p', 'line booking'); bk.appendChild(el('b', null, 'Booking request for: ')); bk.appendChild(el('span', 'booking-time', t.requested_time));
+      var bk = el('p', 'line booking'); bk.appendChild(el('b', null, 'Booking: ')); bk.appendChild(el('span', 'booking-time', t.requested_time));
       a.setAttribute('data-booking-time', t.requested_time);
       a.appendChild(bk);
     }
@@ -59,7 +64,7 @@
     var row = el('div', 'row');
     var send = el('button', 'send', 'Send reply'); send.id = 'staff-send'; send.type = 'button';
     var close = el('button', 'ghost close-btn', 'Close ticket'); close.type = 'button';
-    var link = el('a', 'chat-link', 'Open chat'); link.href = '/?patient=' + encodeURIComponent(t.patient_id); link.target = '_blank'; link.rel = 'noopener';
+    var link = el('a', 'chat-link', 'Open chat'); link.href = (region === 'dubai' ? '/dubai' : '/') + '?patient=' + encodeURIComponent(t.patient_id); link.target = '_blank'; link.rel = 'noopener';
     row.appendChild(send); row.appendChild(close); row.appendChild(link);
     a.appendChild(row);
     a.appendChild(el('p', 'note sent-note'));
@@ -84,7 +89,8 @@
     a.querySelector('.contact-text').textContent = contact;
     if (t.patient_phone) a.setAttribute('data-phone', t.patient_phone);
     var bt = a.querySelector('.booking-time');
-    if (bt && t.requested_time) bt.textContent = t.requested_time;
+    if (bt && t.requested_time) bt.textContent = t.requested_time + (t.booking_state === 'confirmed' ? ' (confirmed)' : t.booking_state === 'slots_offered' ? ' (choosing a time)' : t.booking_state === 'need_contact' ? ' (waiting for name and phone)' : '');
+    if (t.booking_state) a.setAttribute('data-booking-state', t.booking_state);
     var thread = a.querySelector('.thread');
     (t.replies || []).forEach(function (r) {
       if (thread.querySelector('[data-reply="' + r.id + '"]')) return;
@@ -133,7 +139,7 @@
   }
 
   function load(forceOrder) {
-    return fetch('/api/tickets').then(function (r) { return r.json(); }).then(function (d) {
+    return fetch('/api/tickets?region=' + region).then(function (r) { return r.json(); }).then(function (d) {
       var err = document.getElementById('load-error');
       if (d.error) { err.textContent = 'Could not load tickets: ' + d.error; err.hidden = false; }
       else err.hidden = true;
@@ -227,7 +233,7 @@
   }
   function save(data) {
     statusEl.textContent = 'Saving…';
-    return fetch('/api/clinic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data }) })
+    return fetch('/api/clinic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data, region: region }) })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) throw new Error(d.error);
@@ -252,7 +258,7 @@
     try { parsed = JSON.parse(jsonBox.value); } catch (err) { statusEl.textContent = 'The text is not valid JSON: ' + err.message; return; }
     save(parsed);
   });
-  fetch('/api/clinic').then(function (r) { return r.json(); }).then(function (d) { if (d.data) drawEditor(d.data); }).catch(function () {});
+  fetch('/api/clinic?region=' + region).then(function (r) { return r.json(); }).then(function (d) { if (d.data) drawEditor(d.data); }).catch(function () {});
 
   // ---------- light and dark ----------
   var toggle = document.getElementById('theme-toggle');

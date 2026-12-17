@@ -44,3 +44,11 @@ alter table public.fd_clinic enable row level security;
 alter table public.fd_tickets add column if not exists patient_name text;
 alter table public.fd_tickets add column if not exists patient_phone text;
 create index if not exists fd_tickets_phone_idx on public.fd_tickets (patient_phone) where patient_phone is not null;
+
+-- Dubai version and booking slots (safe to run on an existing project)
+alter table public.fd_tickets add column if not exists region text not null default 'india';
+alter table public.fd_tickets add column if not exists booking_state text;
+alter table public.fd_tickets add column if not exists booking_slots jsonb;
+create index if not exists fd_tickets_region_idx on public.fd_tickets (region, id desc);
+alter table public.fd_clinic drop constraint if exists fd_clinic_id_check;
+alter table public.fd_clinic add constraint fd_clinic_id_check check (id in (1, 2));

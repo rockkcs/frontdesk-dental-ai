@@ -9,10 +9,10 @@ module.exports = async (req, res) => {
       const b = body(req);
       let data = b.data;
       if (typeof data === 'string') data = JSON.parse(data);
-      await store.saveClinic(data);
+      await store.saveClinic(data, b.region || (req.query && req.query.region));
       return send(res, 200, { ok: true, data });
     }
-    send(res, 200, { data: await store.getClinic(), shared_store: store.hasStore() });
+    send(res, 200, { data: await store.getClinic(req.query && req.query.region), region: store.regionOf(req.query && req.query.region), shared_store: store.hasStore() });
   } catch (e) {
     console.error('clinic failed:', e.message);
     send(res, 400, { error: e.message });

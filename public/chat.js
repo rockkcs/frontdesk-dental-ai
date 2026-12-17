@@ -6,15 +6,21 @@
   var input = document.getElementById('chat-input');
   var sendBtn = document.getElementById('chat-send');
   var params = new URLSearchParams(window.location.search);
+  // India is the default version; /dubai is the Dubai clinic. Each keeps its own chat.
+  var region = /^\/dubai(\/|$)/.test(window.location.pathname) || params.get('region') === 'dubai' ? 'dubai' : 'india';
+  var patientKey = region === 'dubai' ? 'fd_patient_dubai' : 'fd_patient';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-region-link]'), function (a) {
+    if (a.getAttribute('data-region-link') === region) a.setAttribute('aria-current', 'page');
+  });
 
   // ---- who is this patient? A random id kept in the browser. No login. ----
   function makeId() { return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
   var patient = params.get('patient');
   if (!patient) {
-    try { patient = window.localStorage.getItem('fd_patient'); } catch (e) { patient = null; }
+    try { patient = window.localStorage.getItem(patientKey); } catch (e) { patient = null; }
     if (!patient) {
       patient = makeId();
-      try { window.localStorage.setItem('fd_patient', patient); } catch (e) { /* stays in memory */ }
+      try { window.localStorage.setItem(patientKey, patient); } catch (e) { /* stays in memory */ }
     }
   }
 
@@ -55,7 +61,7 @@
     log.appendChild(typing);
     scrollDown();
 
-    fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q, patient: patient }) })
+    fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q, patient: patient, region: region }) })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         typing.remove();
@@ -139,7 +145,7 @@
   setInterval(poll, 3000);
 
   // ---- clinic name in the header ----
-  fetch('/api/clinic').then(function (r) { return r.json(); }).then(function (d) {
+  fetch('/api/clinic?region=' + region).then(function (r) { return r.json(); }).then(function (d) {
     var name = d && d.data && d.data.clinic && d.data.clinic.name;
     if (name) { document.getElementById('clinic-name').textContent = name; document.title = name + ' | Front Desk'; }
   }).catch(function () {});

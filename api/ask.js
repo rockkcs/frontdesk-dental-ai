@@ -1,4 +1,4 @@
-// POST /api/ask  { q, patient }  ->  { reply, status, ticket_id, source, label }
+// POST /api/ask  { q, patient, region }  ->  { reply, status, ticket_id, source, label }
 // The matcher always produces the answer. The AI, when a key works, only rewords it.
 const { answer } = require('../lib/engine');
 const store = require('../lib/store');
@@ -11,18 +11,19 @@ module.exports = async (req, res) => {
   const b = body(req);
   const q = String(b.q || (req.query && req.query.q) || '').trim().slice(0, 1000);
   const patient = String(b.patient || (req.query && req.query.patient) || 'anonymous').slice(0, 80);
+  const region = store.regionOf(b.region || (req.query && req.query.region));
   if (!q) return send(res, 400, { error: 'Please type a question.' });
 
   let clinic;
-  try { clinic = await store.getClinic(); } catch (e) { clinic = require('../data/clinic-data.json'); }
+  try { clinic = await store.getClinic(region); } catch (e) { clinic = require('../data/clinic-data.json'); }
 
   // What happened earlier in this chat (only for a real chat, never for the shared "anonymous" id).
   const ctx = {};
   if (patient !== 'anonymous') {
     try {
       const recent = await store.recentTickets(patient);
-      const ob = recent.find((t) => (t.kind === 'booking' || t.kind === 'booking_update') && t.status === 'needs human' && Date.now() - new Date(t.created_at).getTime() < 7 * 86400000);
-      if (ob) ctx.openBooking = { id: ob.id, requested_time: ob.requested_time && ob.requested_time !== 'not given' ? ob.requested_time : null, phone: ob.patient_phone || null, name: ob.patient_name || null };
+      const ob = recent.find((t) => (t.kind === 'booking' || t.kind === 'booking_update' || t.kind === 'booking_confirmed') && t.status === 'needs human' && Date.now() - new Date(t.created_at).getTime() < 7 * 86400000);
+      if (ob) ctx.openBooking = { id: ob.id, requested_time: ob.requested_time && ob.requested_time !== 'not given' ? ob.requested_time : null, phone: ob.patient_phone || null, name: ob.patient_name || null, state: ob.booking_state || null, slots: ob.booking_slots || null };
       if (recent[0]) ctx.lastKind = recent[0].kind;
     } catch (e) { /* no context: answer as a fresh chat */ }
   }
@@ -48,10 +49,13 @@ module.exports = async (req, res) => {
     // another open booking (from any chat), close this one as a duplicate and point to that one.
     if (r.contact && r.contact.phone) {
       const own = r.ticket_ref || null;
-      const other = await store.findOpenBookingByPhone(r.contact.phone, own);
+      const other = await store.findOpenBookingByPhone(r.contact.phone, own, region);
       if (other) {
         const T = require('../lib/lang').T[r.lang] || require('../lib/lang').T.en;
-        reply = T.duplicateBooking(other.id);
+        const done = other.booking_state === 'confirmed' && other.booking_slots && other.booking_slots.chosen;
+        reply = done
+          ? T.alreadyConfirmed({ id: other.id, label: other.booking_slots.label, time: other.booking_slots.chosen.time, clinic: (clinic.clinic && clinic.clinic.name) || 'the clinic', clinicPhone: (clinic.clinic && (clinic.clinic.phone || clinic.clinic.whatsapp)) || '' })
+          : T.duplicateBooking(other.id);
         // The day and time move to the open ticket only if it has none yet. A name fills a missing name.
         const otherHasTime = other.requested_time && other.requested_time !== 'not given';
         const newTime = own ? (ctx.openBooking && ctx.openBooking.requested_time) : (r.requested_time !== 'not given' ? r.requested_time : null);
@@ -62,11 +66,17 @@ module.exports = async (req, res) => {
         return send(res, 200, { reply, status, kind: 'duplicate_booking', lang: r.lang, requested_time: r.requested_time, ticket_id: other.id, last_message_id: ticket.last_message_id, source, label: LABEL, store_error: null });
       }
       if (own) await store.updateTicket(own, { patient_name: r.contact.name || undefined, patient_phone: r.contact.phone });
+    } else if (r.contact && r.contact.name && r.ticket_ref) {
+      await store.updateTicket(r.ticket_ref, { patient_name: r.contact.name });
+    }
+    // Booking slots: remember what was offered, picked and confirmed on the ticket.
+    if (r.booking && r.ticket_ref) {
+      await store.updateTicket(r.ticket_ref, { booking_state: r.booking.state, booking_slots: r.booking.slots, requested_time: r.requested_time || undefined });
     }
     if (r.ticket_ref) {
-      ticket = await store.addToTicket(r.ticket_ref, patient, q, reply, r.kind === 'booking_update' ? r.requested_time : null);
+      ticket = await store.addToTicket(r.ticket_ref, patient, q, reply, r.kind === 'booking_update' && !r.booking ? r.requested_time : null);
     } else {
-      ticket = await store.createTicket({ patient_id: patient, question: q, bot_reply: reply, status: r.status, kind: r.kind, requested_time: r.requested_time, lang: r.lang, source, patient_name: r.contact && r.contact.name, patient_phone: r.contact && r.contact.phone });
+      ticket = await store.createTicket({ patient_id: patient, question: q, bot_reply: reply, status: r.status, kind: r.kind, requested_time: r.requested_time, lang: r.lang, source, patient_name: r.contact && r.contact.name, patient_phone: r.contact && r.contact.phone, region, booking_state: r.booking && r.booking.state, booking_slots: r.booking && r.booking.slots });
     }
   } catch (e) {
     storeError = e.message;

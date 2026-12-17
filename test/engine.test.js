@@ -61,7 +61,7 @@ const more = [
   ['Heavy bleeding that does not stop after extraction', 'urgent', ['98000 00123'], []],
   ['my neck is swollen', 'urgent', ['98000 00123'], []],
   ['What is your emergency number?', 'answered', ['98000 00123'], []],
-  ['I want to book an appointment for Saturday 11 am', 'needs human', ['Saturday 11 am', 'not a confirmed booking'], []],
+  ['I want to book an appointment for Saturday 11 am', 'needs human', ['Saturday', '11:00 am', 'reply with 1'], []],
   ['How do I book an appointment?', 'answered', ['ook on the phone or WhatsApp', '4 hours'], []],
   ['रूट कैनाल की कीमत कितनी है?', 'answered', ['Rs 6,500 to Rs 9,000', 'कीमत'], []],
   ['मेरे दांत में बहुत दर्द है', 'answered', ['dentist', 'डेंटिस्ट'], ['paracetamol']],
@@ -212,7 +212,8 @@ test('booking asks for name and phone, and still opens the ticket with the time'
   assert.strictEqual(r.kind, 'booking');
   assert.strictEqual(r.status, 'needs human');
   assert.strictEqual(r.requested_time, 'Saturday 11 am');
-  assert.ok(r.text.includes('Saturday 11 am') && r.text.includes('name and phone number'), r.text);
+  assert.ok(r.text.includes('11:00 am') && r.text.includes('reply with 1'), r.text);
+  assert.strictEqual(r.booking.state, 'slots_offered');
 });
 test('name and phone in the booking message are kept, no question asked', () => {
   const r = answer('Book me Saturday 11 am, Ravi 9876543210', clinic);
@@ -293,4 +294,91 @@ test('small talk: praise gets a friendly reply, not a ticket', () => {
     const r = answer(q, clinic);
     assert.strictEqual(r.kind, 'thanks', q + ' -> ' + r.text);
   }
+});
+
+// ---------- test report of 17 Dec: every part answered, slots, confirmation, Dubai ----------
+const dubai = require('../data/clinic-data-dubai.json');
+const SL = require('../lib/slots');
+function tomorrowName(data) { SL.setTz(data); const d = SL.dateAfter(1); return SL.longDate(d).split(',')[0]; }
+function hoursFor(data, day) { SL.setTz(data); return SL.dayInfo(day.toLowerCase(), data); }
+
+for (const [name, data] of [['India', clinic], ['Dubai', dubai]]) {
+  test(`${name} test 1: pain + open tomorrow gets the safety message, tomorrow's timings and a booking offer`, () => {
+    const r = answer('Hi, I have tooth pain. Are you open tomorrow?', data);
+    const day = tomorrowName(data);
+    const info = hoursFor(data, day);
+    assert.ok(r.text.startsWith('I am sorry you are going through this. I cannot give medical advice. A dentist must see you to check it properly. Shall I send a booking request for you?'), r.text);
+    assert.ok(r.text.includes(`Tomorrow (${day})`) && r.text.includes(info.value), r.text);
+    assert.strictEqual(r.status, 'answered');
+  });
+  test(`${name} test 2: price and insurance both answered`, () => {
+    const r = answer('How much is a root canal? Do you accept insurance?', data);
+    const rc = data.services.find((x) => /root canal/i.test(x.name)).price;
+    assert.ok(r.text.includes(rc), r.text);
+    assert.ok(r.text.includes(data.policies.insurance.split(' ').slice(1, 4).join(' ')), r.text);
+    assert.strictEqual(r.status, 'answered');
+  });
+  test(`${name} test 3: yes please, book me tomorrow evening -> slots -> pick -> name and phone -> confirmed`, () => {
+    const r1 = answer('Yes please, book me tomorrow evening', data, { lastKind: 'no_advice' });
+    assert.strictEqual(r1.booking.state, 'slots_offered');
+    const slots = r1.booking.slots.slots;
+    assert.ok(slots.length >= 2 && slots.length <= 3, JSON.stringify(slots));
+    assert.ok(slots.every((x) => x.mins >= 17 * 60), 'evening slots: ' + JSON.stringify(slots));
+    assert.ok(r1.text.includes(r1.booking.slots.label) && r1.text.includes('1. ' + slots[0].time), r1.text);
+    const ob = { id: 42, state: 'slots_offered', slots: r1.booking.slots };
+    const r2 = answer('2', data, { openBooking: ob });
+    assert.strictEqual(r2.booking.state, 'need_contact');
+    assert.ok(r2.text.includes(slots[1].time) && r2.text.includes('name and phone number'), r2.text);
+    const phoneIn = name === 'India' ? 'Raj 9845231881' : 'Raj +971 50 123 4567';
+    const r3 = answer(phoneIn, data, { openBooking: { ...ob, state: 'need_contact', slots: r2.booking.slots } });
+    assert.strictEqual(r3.booking.state, 'confirmed');
+    assert.ok(r3.text.startsWith('Your appointment is confirmed.'), r3.text);
+    assert.ok(r3.text.includes('Date: ' + r1.booking.slots.label) && r3.text.includes('Time: ' + slots[1].time) && r3.text.includes('Clinic: ' + data.clinic.name), r3.text);
+    assert.ok(r3.text.includes('Name: Raj') && r3.text.includes('#42'), r3.text);
+  });
+}
+
+test('Dubai: prices in AED, UAE numbers, Dubai address, UAE insurers', () => {
+  assert.ok(answer('How much is teeth cleaning?', dubai).text.includes('AED 450'));
+  assert.ok(answer('What is your phone number?', dubai).text.includes('+971 4 000 0123'));
+  assert.ok(answer('Where is the clinic?', dubai).text.includes('Al Barsha'));
+  assert.ok(answer('Do you take Daman insurance?', dubai).text.includes('Daman'));
+  const e = answer('My face is swelling and I cannot breathe properly', dubai);
+  assert.strictEqual(e.status, 'urgent');
+  assert.ok(e.text.startsWith('Emergency number: +971 50 000 0123'), e.text);
+  assert.ok(!answer('What is your phone number?', dubai).text.includes('Utc'));
+});
+test('India answers do not change: the 8 samples still pass (checked above) and Rs prices stay', () => {
+  assert.ok(answer('How much is a root canal?', clinic).text.includes('Rs 6,500 to Rs 9,000'));
+});
+test('several questions: one unknown part still opens a ticket', () => {
+  const r = answer('How much is a root canal? Do you do veneers?', clinic);
+  assert.ok(r.text.includes('Rs 6,500') && r.text.includes('2 working hours'), r.text);
+  assert.strictEqual(r.status, 'needs human');
+});
+test('Dr. with a full stop is not split into two questions', () => {
+  assert.strictEqual(answer('Is Dr. Sharma available on Monday?', clinic).status, 'needs human');
+});
+test('slots: an emergencies-only day moves to the next open day and says so', () => {
+  const r = answer('Book me Sunday 4 pm', clinic);
+  assert.ok(r.text.includes('outside our booking hours') && r.text.includes('98000 00123'), r.text);
+  assert.ok(!/Sunday, \d/.test(r.booking.slots.label), r.booking.slots.label);
+});
+test('slots: picking by time, and a new day re-offers', () => {
+  const r1 = answer('Book me Saturday evening', clinic);
+  const ob = { id: 9, state: 'slots_offered', slots: r1.booking.slots, phone: '98452 31881', name: 'Raj' };
+  const t = r1.booking.slots.slots[0].time;
+  const r2 = answer(t.replace(':00', ''), clinic, { openBooking: ob });
+  assert.strictEqual(r2.booking.state, 'confirmed', r2.text);
+  const r3 = answer('what about monday morning', clinic, { openBooking: ob });
+  assert.strictEqual(r3.booking.state, 'slots_offered');
+  assert.ok(r3.booking.slots.label.startsWith('Monday'), r3.booking.slots.label);
+});
+test('slots: after confirming, booking again points to the appointment', () => {
+  const r1 = answer('Book me Saturday evening', clinic);
+  const chosen = r1.booking.slots.slots[0];
+  const ob = { id: 9, state: 'confirmed', slots: { ...r1.booking.slots, chosen }, phone: '98452 31881', name: 'Raj' };
+  const r = answer('I want to book an appointment', clinic, { openBooking: ob });
+  assert.ok(r.text.includes('already have a confirmed appointment (#9)'), r.text);
+  assert.strictEqual(answer('Ok thank you', clinic, { openBooking: ob }).kind, 'thanks');
 });
