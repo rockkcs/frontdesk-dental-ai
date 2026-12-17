@@ -169,6 +169,18 @@
     paintToggle();
   });
 
+  // ---- Reset demo: start again as a brand-new patient with an empty chat ----
+  if (window.setupDemoReset) {
+    window.setupDemoReset(region, function () {
+      patient = makeId();
+      try { window.localStorage.setItem(patientKey, patient); } catch (e) {}
+      lastId = 0; myTickets = {}; shown = {}; waiting = [];
+      historyBox.textContent = '';
+      Array.prototype.slice.call(log.querySelectorAll('.msg')).forEach(function (m) { m.remove(); });
+      if (params.get('patient') || params.get('q')) window.history.replaceState(null, '', window.location.pathname);
+    });
+  }
+
   // ---- ?q=<question> asks once when the page opens ----
   var q = params.get('q');
   if (q && q.trim()) ask(q);

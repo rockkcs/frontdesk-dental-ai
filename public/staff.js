@@ -183,6 +183,12 @@
   });
 
   sortSel.addEventListener('change', function () { render(latest, true); });
+  if (window.setupDemoReset) {
+    window.setupDemoReset(region, function () {
+      Object.keys(nodes).forEach(function (k) { if (nodes[k].parentNode) nodes[k].parentNode.removeChild(nodes[k]); delete nodes[k]; });
+      load(true);
+    });
+  }
   load(true);
   setInterval(load, 5000);
 

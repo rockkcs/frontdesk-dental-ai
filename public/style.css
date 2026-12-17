@@ -152,3 +152,10 @@ button:disabled { opacity: 0.6; cursor: default; }
 .region-switch { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
 .region-switch a { color: var(--brand); }
 .region-switch a[aria-current="page"] { font-weight: 700; text-decoration: none; color: var(--ink); }
+
+.top-actions { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.reset-btn {
+  border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px;
+  padding: 4px 12px; min-height: 32px; font-size: 0.8rem; cursor: pointer;
+}
+.reset-btn.armed { border-color: var(--urgent); color: var(--urgent); font-weight: 700; }

@@ -14,7 +14,10 @@
       <p class="sub">Ask about timings, doctors, prices, insurance or location</p>
       <p class="region-switch"><a href="/" data-region-link="india">India</a> · <a href="/dubai" data-region-link="dubai">Dubai</a></p>
     </div>
-    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch between light and dark">Dark</button>
+    <div class="top-actions">
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch between light and dark">Dark</button>
+      <button id="demo-reset" class="reset-btn" type="button" aria-label="Clear all demo chats and tickets for this clinic">Reset demo</button>
+    </div>
   </header>
 
   <main id="chat-log" aria-live="polite">
@@ -36,6 +39,7 @@
     <button id="chat-send" type="submit">Send</button>
   </form>
 
+  <script src="/reset.js"></script>
   <script src="/chat.js"></script>
 </body>
 </html>
