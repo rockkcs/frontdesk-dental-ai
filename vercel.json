@@ -9,11 +9,11 @@
   "rewrites": [
     {
       "source": "/dubai",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/dubai/staff",
-      "destination": "/staff.html"
+      "destination": "/staff"
     }
   ]
 }
