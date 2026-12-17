@@ -382,3 +382,12 @@ test('slots: after confirming, booking again points to the appointment', () => {
   assert.ok(r.text.includes('already have a confirmed appointment (#9)'), r.text);
   assert.strictEqual(answer('Ok thank you', clinic, { openBooking: ob }).kind, 'thanks');
 });
+
+test('slots: name and number sent again after confirming shows the confirmation again', () => {
+  const r1 = answer('Book me Saturday evening', clinic);
+  const chosen = r1.booking.slots.slots[1];
+  const ob = { id: 7, state: 'confirmed', slots: { ...r1.booking.slots, chosen }, phone: '98452 31881', name: 'Raj' };
+  const r = answer('Raj 9845231881', clinic, { openBooking: ob });
+  assert.ok(r.text.startsWith('Your appointment is confirmed.') && r.text.includes(chosen.time) && r.text.includes('#7'), r.text);
+  assert.strictEqual(r.ticket_ref, 7);
+});
