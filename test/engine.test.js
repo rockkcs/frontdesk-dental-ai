@@ -391,3 +391,33 @@ test('slots: name and number sent again after confirming shows the confirmation 
   assert.ok(r.text.startsWith('Your appointment is confirmed.') && r.text.includes(chosen.time) && r.text.includes('#7'), r.text);
   assert.strictEqual(r.ticket_ref, 7);
 });
+
+// Phone numbers are checked for the clinic's country
+test('India: wrong-length numbers are refused, good ones accepted', () => {
+  const r1 = answer('Book me Saturday evening', clinic);
+  const ob = { id: 3, state: 'need_contact', slots: { ...r1.booking.slots, chosen: r1.booking.slots.slots[0] } };
+  for (const bad of ['Raj 98452318888', 'Raj 984523188', 'Raj 1234567890', 'Raj 12345678']) {
+    const r = answer(bad, clinic, { openBooking: ob });
+    assert.ok(r.text.includes('does not look like a valid Indian phone number'), bad + ' -> ' + r.text);
+    assert.ok(!r.contact && !r.booking, bad);
+  }
+  for (const good of ['Raj 9845231881', 'Raj +91 98452 31881', 'Raj 040 5550 0123', 'Raj 09845231881']) {
+    const r = answer(good, clinic, { openBooking: ob });
+    assert.ok(r.text.startsWith('Your appointment is confirmed.'), good + ' -> ' + r.text);
+  }
+});
+test('Dubai: UAE numbers accepted, Indian mobile refused', () => {
+  const r1 = answer('Book me Saturday evening', dubai);
+  const ob = { id: 3, state: 'need_contact', slots: { ...r1.booking.slots, chosen: r1.booking.slots.slots[0] } };
+  for (const good of ['Raj 050 123 4567', 'Raj +971 50 123 4567', 'Raj 04 123 4567', 'Raj 00971501234567']) {
+    assert.ok(answer(good, dubai, { openBooking: ob }).text.startsWith('Your appointment is confirmed.'), good);
+  }
+  for (const bad of ['Raj 9845231881', 'Raj 050 123 456']) {
+    assert.ok(answer(bad, dubai, { openBooking: ob }).text.includes('does not look like a valid UAE phone number'), bad);
+  }
+});
+test('a bad number in the first booking message: slots still offered, number not saved', () => {
+  const r = answer('Book Monday 5 pm, Anil 91234567', clinic);
+  assert.strictEqual(r.booking.state, 'slots_offered');
+  assert.ok(!r.contact && r.text.includes('does not look like a valid Indian phone number'), r.text);
+});
