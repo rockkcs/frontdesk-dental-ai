@@ -14,14 +14,19 @@ module.exports = async (req, res) => {
   const region = store.regionOf(b.region || (req.query && req.query.region));
   if (!q) return send(res, 400, { error: 'Please type a question.' });
 
-  let clinic;
-  try { clinic = await store.getClinic(region); } catch (e) { clinic = require('../data/clinic-data.json'); }
+  // Clinic data and this chat's recent tickets are fetched at the same time, to save a round trip.
+  const [clinicRes, recentRes] = await Promise.allSettled([
+    store.getClinic(region),
+    patient !== 'anonymous' ? store.recentTickets(patient) : Promise.resolve([])
+  ]);
+  const clinic = clinicRes.status === 'fulfilled' ? clinicRes.value : require('../data/clinic-data.json');
 
   // What happened earlier in this chat (only for a real chat, never for the shared "anonymous" id).
   const ctx = {};
   if (patient !== 'anonymous') {
     try {
-      const recent = await store.recentTickets(patient);
+      if (recentRes.status !== 'fulfilled') throw recentRes.reason;
+      const recent = recentRes.value;
       const ob = recent.find((t) => (t.kind === 'booking' || t.kind === 'booking_update' || t.kind === 'booking_confirmed') && t.status === 'needs human' && Date.now() - new Date(t.created_at).getTime() < 7 * 86400000);
       if (ob) ctx.openBooking = { id: ob.id, requested_time: ob.requested_time && ob.requested_time !== 'not given' ? ob.requested_time : null, phone: ob.patient_phone || null, name: ob.patient_name || null, state: ob.booking_state || null, slots: ob.booking_slots || null };
       if (recent[0]) ctx.lastKind = recent[0].kind;

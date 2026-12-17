@@ -15,5 +15,8 @@
       "source": "/dubai/staff",
       "destination": "/staff"
     }
+  ],
+  "regions": [
+    "syd1"
   ]
 }
