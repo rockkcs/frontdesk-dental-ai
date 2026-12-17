@@ -28,6 +28,7 @@
   var myTickets = {};        // tickets made in this page view
   var shown = {};            // message ids already on screen
   var busy = false;
+  var waiting = [];          // questions typed while the bot was still answering
 
   function bubble(cls, text) {
     var el = document.createElement('div');
@@ -53,9 +54,10 @@
   // ---- ask a question ----
   function ask(q) {
     q = String(q || '').trim();
-    if (!q || busy) return;
+    if (!q) return;
+    // Never drop a message: if the bot is still answering, ask this one right after.
+    if (busy) { waiting.push(q); return; }
     busy = true;
-    sendBtn.disabled = true;
     log.appendChild(bubble('msg user-msg', q));
     var typing = bubble('msg typing', 'Typing…');
     log.appendChild(typing);
@@ -86,9 +88,9 @@
       })
       .then(function () {
         busy = false;
-        sendBtn.disabled = false;
         scrollDown();
         if (!historyLoaded) loadHistory();
+        if (waiting.length) ask(waiting.shift());
       });
   }
 
