@@ -430,3 +430,16 @@ test('after confirming, a corrected number replaces the old one', () => {
   assert.strictEqual(r.contact.phone, '98765 43210');
   assert.strictEqual(r.ticket_ref, 1);
 });
+
+test('timings go Monday first even if the saved data lists Sunday first', () => {
+  const shuffled = JSON.parse(JSON.stringify(clinic));
+  shuffled.hours = { sunday: clinic.hours.sunday, lunch_break: clinic.hours.lunch_break, monday_to_saturday: clinic.hours.monday_to_saturday, public_holidays: clinic.hours.public_holidays };
+  const t = answer('What are your timings?', shuffled).text;
+  assert.ok(t.indexOf('Monday to Saturday') < t.indexOf('Sunday'), t);
+});
+test('a doctor asked by name with timings gives the doctor days only', () => {
+  for (const [q, doc] of [['Imran timings', 'Imran Qureshi'], ['Sneha timings', 'Sneha Rao'], ['When is Dr. Meera Nair available?', 'Meera Nair']]) {
+    const t = answer(q, clinic).text;
+    assert.ok(t.includes(doc) && !t.includes('emergencies only') && !t.includes('9:00 am to 8:00 pm'), q + ' -> ' + t);
+  }
+});
