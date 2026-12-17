@@ -12,6 +12,11 @@ module.exports = async (req, res) => {
   const q = String(b.q || (req.query && req.query.q) || '').trim().slice(0, 1000);
   const patient = String(b.patient || (req.query && req.query.patient) || 'anonymous').slice(0, 80);
   const region = store.regionOf(b.region || (req.query && req.query.region));
+  // Wake-up call from the chat page when it opens: get the server and database ready, answer nothing.
+  if (b.warm) {
+    try { await Promise.all([store.getClinic(region), patient !== 'anonymous' ? store.recentTickets(patient) : null]); } catch (e) { /* ignore */ }
+    return send(res, 200, { ok: true, warm: true });
+  }
   if (!q) return send(res, 400, { error: 'Please type a question.' });
 
   // Clinic data and this chat's recent tickets are fetched at the same time, to save a round trip.

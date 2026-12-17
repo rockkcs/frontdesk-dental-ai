@@ -230,6 +230,8 @@
     var s = words.slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
     return s || 'FD';
   }
+  // Wake the answering server as soon as the page opens, so the first reply is quick.
+  fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ warm: true, patient: patient, region: region }) }).catch(function () {});
   fetch('/api/clinic?region=' + region).then(function (r) { return r.json(); }).then(function (d) {
     clinic = (d && d.data && d.data.clinic) || {};
     if (clinic.name) { document.getElementById('clinic-name').textContent = clinic.name; document.title = clinic.name + ' | Front Desk'; }
