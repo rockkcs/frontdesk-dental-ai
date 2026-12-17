@@ -443,3 +443,12 @@ test('a doctor asked by name with timings gives the doctor days only', () => {
     assert.ok(t.includes(doc) && !t.includes('emergencies only') && !t.includes('9:00 am to 8:00 pm'), q + ' -> ' + t);
   }
 });
+
+test('Dubai keeps checking UAE numbers even if the clinic lists an Indian contact number', () => {
+  const d = JSON.parse(JSON.stringify(dubai));
+  d.clinic.phone = d.clinic.emergency_phone = d.clinic.whatsapp = '+91 80503 10861';
+  const r1 = answer('Book me Saturday evening', d);
+  const ob = { id: 3, state: 'need_contact', slots: { ...r1.booking.slots, chosen: r1.booking.slots.slots[0] } };
+  assert.ok(answer('Raj 9845231881', d, { openBooking: ob }).text.includes('valid UAE phone number'));
+  assert.ok(answer('Raj 050 123 4567', d, { openBooking: ob }).text.startsWith('Your appointment is confirmed.'));
+});
