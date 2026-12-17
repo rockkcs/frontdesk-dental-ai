@@ -38,6 +38,7 @@
 
     var head = el('header', 'ticket-head');
     head.appendChild(el('span', 'badge status'));
+    var bkBadge = el('span', 'badge booked', 'Booking confirmed'); bkBadge.hidden = true; head.appendChild(bkBadge);
     head.appendChild(el('span', 'badge prio'));
     head.appendChild(el('span', 'age'));
     head.appendChild(el('span', 'tid', '#' + t.id));
@@ -52,6 +53,18 @@
       a.setAttribute('data-booking-time', t.requested_time);
       a.appendChild(bk);
     }
+    // A booking, laid out at a glance: when, who, and their number, with quick actions.
+    var box = el('div', 'booking-box'); box.hidden = true;
+    [['When', 'bk-when'], ['Patient', 'bk-name'], ['Phone', 'bk-phone']].forEach(function (f) {
+      var d = el('div'); d.appendChild(el('p', 'bk-label', f[0])); d.appendChild(el('p', 'bk-value ' + f[1], '—')); box.appendChild(d);
+    });
+    a.appendChild(box);
+    var qa = el('div', 'quick-actions'); qa.hidden = true;
+    var call = el('a', 'qa-call', 'Call'); call.hidden = true;
+    var wa = el('a', 'qa-wa', 'WhatsApp'); wa.target = '_blank'; wa.rel = 'noopener'; wa.hidden = true;
+    var diary = el('button', 'qa-diary', 'Added to diary'); diary.type = 'button';
+    qa.appendChild(call); qa.appendChild(wa); qa.appendChild(diary);
+    a.appendChild(qa);
     a.appendChild(el('div', 'thread'));
 
     var ta = el('textarea');
@@ -91,6 +104,26 @@
     var bt = a.querySelector('.booking-time');
     if (bt && t.requested_time) bt.textContent = t.requested_time + (t.booking_state === 'confirmed' ? ' (confirmed)' : t.booking_state === 'slots_offered' ? ' (choosing a time)' : t.booking_state === 'need_contact' ? ' (waiting for name and phone)' : '');
     if (t.booking_state) a.setAttribute('data-booking-state', t.booking_state);
+    var isBooking = Boolean(t.booking_state);
+    var confirmed = t.booking_state === 'confirmed';
+    a.querySelector('.badge.booked').hidden = !confirmed;
+    a.querySelector('.booking-box').hidden = !isBooking;
+    if (isBooking) {
+      a.querySelector('.bk-when').textContent = (t.requested_time || '—') + (confirmed ? '' : t.booking_state === 'slots_offered' ? ' (choosing a time)' : ' (waiting for name and phone)');
+      a.querySelector('.bk-name').textContent = t.patient_name || '—';
+      a.querySelector('.bk-phone').textContent = t.patient_phone || '—';
+      var bl = a.querySelector('.line.booking'); if (bl) bl.hidden = true;
+      // the booking box already shows when, who and the number: hide the older lines
+      a.querySelector('.line.a').hidden = true;
+      a.querySelector('.line.contact').hidden = true;
+    }
+    var qa = a.querySelector('.quick-actions');
+    var tel = t.patient_phone && window.FDPhone ? window.FDPhone.tel(t.patient_phone, region) : '';
+    var wa = t.patient_phone && window.FDPhone ? window.FDPhone.wa(t.patient_phone, region) : '';
+    a.querySelector('.qa-call').hidden = !tel; if (tel) a.querySelector('.qa-call').href = tel;
+    a.querySelector('.qa-wa').hidden = !wa; if (wa) a.querySelector('.qa-wa').href = wa;
+    a.querySelector('.qa-diary').hidden = !confirmed || t.status === 'closed';
+    qa.hidden = !(tel || wa || (confirmed && t.status !== 'closed'));
     var thread = a.querySelector('.thread');
     (t.replies || []).forEach(function (r) {
       if (thread.querySelector('[data-reply="' + r.id + '"]')) return;
@@ -134,6 +167,11 @@
     }
     var c = { urgent: 0, 'needs human': 0, answered: 0, closed: 0 };
     list.forEach(function (t) { if (c[t.status] != null) c[t.status]++; });
+    var open = list.filter(function (t) { return t.status !== 'closed'; });
+    document.getElementById('stat-booked').textContent = open.filter(function (t) { return t.booking_state === 'confirmed'; }).length;
+    document.getElementById('stat-progress').textContent = open.filter(function (t) { return t.booking_state && t.booking_state !== 'confirmed'; }).length;
+    document.getElementById('stat-urgent').textContent = c.urgent;
+    document.getElementById('stat-human').textContent = open.filter(function (t) { return t.status === 'needs human' && !t.booking_state; }).length;
     document.getElementById('counts').textContent = 'Urgent ' + c.urgent + ' · Needs human ' + c['needs human'] + ' · Answered ' + c.answered + ' · Closed ' + c.closed;
     document.getElementById('empty').hidden = list.length > 0;
   }
@@ -174,10 +212,11 @@
         })
         .catch(function (err) { note.textContent = 'Could not send: ' + err.message; })
         .then(function () { btn.disabled = false; });
-    } else if (e.target.closest('.close-btn')) {
+    } else if (e.target.closest('.close-btn') || e.target.closest('.qa-diary')) {
+      var diary = Boolean(e.target.closest('.qa-diary'));
       fetch('/api/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: 'closed' }) })
         .then(function (r) { return r.json(); })
-        .then(function (d) { if (d.error) throw new Error(d.error); note.textContent = 'Ticket closed.'; return load(); })
+        .then(function (d) { if (d.error) throw new Error(d.error); note.textContent = diary ? 'Marked as added to the diary. Ticket closed.' : 'Ticket closed.'; return load(); })
         .catch(function (err) { note.textContent = 'Could not close: ' + err.message; });
     }
   });

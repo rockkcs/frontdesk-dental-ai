@@ -159,3 +159,74 @@ button:disabled { opacity: 0.6; cursor: default; }
   padding: 4px 12px; min-height: 32px; font-size: 0.8rem; cursor: pointer;
 }
 .reset-btn.armed { border-color: var(--urgent); color: var(--urgent); font-weight: 700; }
+
+/* ---------- chat look: avatars, times, typing dots, slot buttons, cards ---------- */
+.clinic-avatar {
+  flex: none; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--user); color: var(--user-ink); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em;
+}
+.top { align-items: flex-start; }
+.top-text { flex: 1; }
+.online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+.contact-links { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.contact-btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--brand); color: var(--brand);
+  border-radius: 999px; padding: 3px 12px; font-size: 0.8rem; text-decoration: none; min-height: 30px;
+}
+.contact-btn[hidden] { display: none; }
+#chat-log .row { display: flex; gap: 8px; align-items: flex-end; width: 100%; }
+#chat-log .row-user { justify-content: flex-end; }
+#chat-log .col { display: flex; flex-direction: column; min-width: 0; max-width: 85%; }
+#chat-log .row-user .col { align-items: flex-end; }
+#chat-log .row-bot .col { align-items: flex-start; }
+#chat-log .row .msg { max-width: 100%; }
+.avatar {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--user); color: var(--user-ink); font-size: 0.72rem; font-weight: 700; margin-bottom: 20px;
+}
+.avatar-staff { background: var(--staff); color: var(--staff-ink); }
+.meta { font-size: 0.72rem; color: var(--muted); margin: 3px 6px 0; }
+.typing { display: inline-flex; gap: 5px; align-items: center; padding: 12px 14px; border-style: solid; }
+.typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: fd-blink 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay: 0.2s; }
+.typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes fd-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .typing span { animation: none; opacity: 0.6; } }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.slot-btn {
+  border: 1px solid var(--brand); background: var(--panel); color: var(--brand); border-radius: 999px;
+  padding: 8px 16px; min-height: 40px; font-weight: 700; cursor: pointer;
+}
+.slot-btn.picked { background: var(--brand); color: var(--brand-ink); }
+.slot-btn:disabled:not(.picked) { opacity: 0.45; }
+.call-btn {
+  display: inline-flex; align-items: center; border-radius: 999px; padding: 9px 16px; min-height: 40px;
+  background: var(--urgent); color: #ffffff; font-weight: 700; text-decoration: none;
+}
+:root[data-theme="dark"] .call-btn { color: #10191b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .call-btn { color: #10191b; } }
+.bot-msg.confirm-card { border: 2px solid var(--ok); position: relative; padding-top: 34px; }
+.bot-msg.confirm-card::before {
+  content: "\2713  Appointment confirmed"; position: absolute; top: 8px; left: 12px; font-size: 0.78rem; font-weight: 700;
+  color: var(--ok); white-space: nowrap;
+}
+.bot-msg.urgent-card { border: 2px solid var(--urgent); font-weight: 600; }
+
+/* ---------- staff page: summary boxes and booking cards ---------- */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.stat-label { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.stat-value { margin: 2px 0 0; font-size: 1.5rem; font-weight: 700; }
+.stat-urgent .stat-value { color: var(--urgent); }
+.stat-booked .stat-value { color: var(--ok); }
+.ticket[data-booking-state="confirmed"] { border: 2px solid var(--ok); border-left: 6px solid var(--ok); }
+.booking-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0 4px; padding: 10px; border-radius: 10px; background: var(--bg); }
+.booking-box p { margin: 0; }
+.booking-box .bk-label { font-size: 0.75rem; color: var(--muted); }
+.booking-box .bk-value { font-weight: 700; }
+.badge.booked { background: var(--ok); }
+.quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.quick-actions a, .quick-actions button {
+  display: inline-flex; align-items: center; border: 1px solid var(--line); background: transparent; border-radius: 12px;
+  padding: 8px 14px; min-height: 40px; color: var(--ink); text-decoration: none; cursor: pointer; font-size: 0.9rem;
+}

@@ -98,6 +98,8 @@ module.exports = async (req, res) => {
     last_message_id: ticket.last_message_id,
     source,
     label: source === 'file' ? LABEL : null,
+    // the times on offer, so the chat page can show them as buttons to tap
+    slots: r.booking && r.booking.state === 'slots_offered' && r.booking.slots ? r.booking.slots.slots.map((x) => x.time) : null,
     store_error: storeError
   });
 };

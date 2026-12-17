@@ -9,9 +9,14 @@
 </head>
 <body class="chat-page">
   <header class="top">
+    <div class="clinic-avatar" id="clinic-avatar" aria-hidden="true">FD</div>
     <div class="top-text">
       <h1 id="clinic-name">Front Desk</h1>
-      <p class="sub">Ask about timings, doctors, prices, insurance or location</p>
+      <p class="sub"><span class="online-dot" aria-hidden="true"></span>Online · replies instantly</p>
+      <p class="contact-links">
+        <a id="call-clinic" class="contact-btn" href="#" hidden>Call</a>
+        <a id="whatsapp-clinic" class="contact-btn" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>
+      </p>
       <p class="region-switch"><a href="/" data-region-link="india">India</a> · <a href="/dubai" data-region-link="dubai">Dubai</a></p>
     </div>
     <div class="top-actions">
@@ -39,6 +44,7 @@
     <button id="chat-send" type="submit">Send</button>
   </form>
 
+  <script src="/phone.js"></script>
   <script src="/reset.js"></script>
   <script src="/chat.js"></script>
 </body>

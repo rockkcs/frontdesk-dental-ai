@@ -21,6 +21,12 @@
   </header>
 
   <main class="staff-main">
+    <section id="summary" class="summary" aria-live="polite">
+      <div class="stat stat-booked"><p class="stat-label">Confirmed bookings</p><p class="stat-value" id="stat-booked">0</p></div>
+      <div class="stat"><p class="stat-label">Booking in progress</p><p class="stat-value" id="stat-progress">0</p></div>
+      <div class="stat stat-urgent"><p class="stat-label">Urgent</p><p class="stat-value" id="stat-urgent">0</p></div>
+      <div class="stat"><p class="stat-label">Needs human</p><p class="stat-value" id="stat-human">0</p></div>
+    </section>
     <section class="bar">
       <div id="counts" class="counts" aria-live="polite"></div>
       <label class="sort">Sort by
@@ -55,6 +61,7 @@
     </details>
   </main>
 
+  <script src="/phone.js"></script>
   <script src="/reset.js"></script>
   <script src="/staff.js"></script>
 </body>

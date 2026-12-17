@@ -1,10 +1,11 @@
 // Patient chat page. Plain JavaScript, no framework.
+// Tester hooks stay as they were: #chat-input, #chat-send, and every bot reply is a .bot-msg
+// whose text is the answer. Avatars, times and buttons sit OUTSIDE the .bot-msg bubble.
 (function () {
   var log = document.getElementById('chat-log');
   var historyBox = document.getElementById('history');
   var form = document.getElementById('chat-form');
   var input = document.getElementById('chat-input');
-  var sendBtn = document.getElementById('chat-send');
   var params = new URLSearchParams(window.location.search);
   // India is the default version; /dubai is the Dubai clinic. Each keeps its own chat.
   var region = /^\/dubai(\/|$)/.test(window.location.pathname) || params.get('region') === 'dubai' ? 'dubai' : 'india';
@@ -29,37 +30,105 @@
   var shown = {};            // message ids already on screen
   var busy = false;
   var waiting = [];          // questions typed while the bot was still answering
+  var clinic = {};           // clinic details, for the avatar and the call buttons
+  var initials = 'FD';
 
-  function bubble(cls, text) {
-    var el = document.createElement('div');
-    el.className = cls;
-    el.textContent = text;
-    return el;
+  // ---------- building messages ----------
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function timeText(when) {
+    var d = when ? new Date(when) : new Date();
+    try { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+  function avatar(staff) {
+    var a = el('div', 'avatar' + (staff ? ' avatar-staff' : ''), staff ? 'ST' : initials);
+    a.setAttribute('aria-hidden', 'true');
+    return a;
   }
   function scrollDown() { log.scrollTop = log.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }
+
+  // A patient message: bubble on the right, time underneath.
+  function userRow(text, when) {
+    var row = el('div', 'row row-user');
+    var col = el('div', 'col');
+    col.appendChild(el('div', 'msg user-msg', text));
+    col.appendChild(el('small', 'meta', timeText(when) + ' ✓✓'));
+    row.appendChild(col);
+    return row;
+  }
+  // A bot (or staff) message: avatar on the left, bubble, time underneath. Returns { row, bubble, col }.
+  function botRow(text, when, opts) {
+    opts = opts || {};
+    var row = el('div', 'row row-bot');
+    row.appendChild(avatar(opts.staff));
+    var col = el('div', 'col');
+    var b = el('div', 'msg bot-msg' + (opts.staff ? ' staff-msg' : '') + (opts.extra ? ' ' + opts.extra : ''));
+    if (opts.staff) {
+      b.appendChild(el('small', 'who', 'Clinic staff'));
+      b.appendChild(document.createTextNode(' '));
+    }
+    b.appendChild(document.createTextNode(text));
+    col.appendChild(b);
+    col.appendChild(el('small', 'meta', timeText(when)));
+    row.appendChild(col);
+    return { row: row, bubble: b, col: col };
+  }
 
   function addStaff(m, where) {
     if (shown[m.id]) return;
     shown[m.id] = true;
-    var el = bubble('msg bot-msg staff-msg', m.text);
-    var tag = document.createElement('small');
-    tag.className = 'who';
-    tag.textContent = 'Clinic staff';
-    el.insertBefore(document.createTextNode(' '), el.firstChild);
-    el.insertBefore(tag, el.firstChild);
-    el.setAttribute('data-ticket-ref', m.ticket_id);
-    where.appendChild(el);
+    var r = botRow(m.text, m.created_at, { staff: true });
+    r.bubble.setAttribute('data-ticket-ref', m.ticket_id);
+    where.appendChild(r.row);
   }
 
-  // ---- ask a question ----
-  function ask(q) {
+  // Buttons under a reply: the offered times, or a call button for an emergency.
+  function actions(col, items) {
+    var box = el('div', 'msg-actions');
+    items.forEach(function (it) { box.appendChild(it); });
+    col.insertBefore(box, col.lastChild);
+    return box;
+  }
+  function slotButtons(col, slots) {
+    var btns = slots.map(function (t, i) {
+      var b = el('button', 'slot-btn', t);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(b.parentNode.querySelectorAll('.slot-btn'), function (x) { x.disabled = true; });
+        b.classList.add('picked');
+        ask(String(i + 1), t);
+      });
+      return b;
+    });
+    actions(col, btns);
+  }
+  function callButton(col, number, label) {
+    var href = window.FDPhone && window.FDPhone.tel(number, region);
+    if (!href) return;
+    var a = el('a', 'call-btn', label);
+    a.href = href;
+    actions(col, [a]);
+  }
+
+  // ---------- asking ----------
+  // shownAs: what to show in the patient bubble (a tapped time shows "6:00 pm" while "2" is sent).
+  function ask(q, shownAs) {
     q = String(q || '').trim();
     if (!q) return;
     // Never drop a message: if the bot is still answering, ask this one right after.
-    if (busy) { waiting.push(q); return; }
+    if (busy) { waiting.push([q, shownAs]); return; }
     busy = true;
-    log.appendChild(bubble('msg user-msg', q));
-    var typing = bubble('msg typing', 'Typing…');
+    log.appendChild(userRow(shownAs || q));
+    var typing = el('div', 'row row-bot typing-row');
+    typing.appendChild(avatar());
+    var dots = el('div', 'msg typing');
+    dots.setAttribute('aria-label', 'The clinic is typing');
+    dots.appendChild(el('span')); dots.appendChild(el('span')); dots.appendChild(el('span'));
+    typing.appendChild(dots);
     log.appendChild(typing);
     scrollDown();
 
@@ -69,28 +138,33 @@
         typing.remove();
         if (d && d.silent) return; // the chat already said goodbye
         if (!d || !d.reply) throw new Error((d && d.error) || 'No reply');
-        var el = bubble('msg bot-msg', d.reply);
-        el.setAttribute('data-status', d.status || '');
-        if (d.ticket_id) { el.setAttribute('data-ticket-ref', d.ticket_id); myTickets[d.ticket_id] = true; }
+        var extra = d.kind === 'booking_confirmed' || /^Your appointment is confirmed\./.test(d.reply) ? 'confirm-card' : d.status === 'urgent' ? 'urgent-card' : '';
+        var r = botRow(d.reply, null, { extra: extra });
+        r.bubble.setAttribute('data-status', d.status || '');
+        if (d.ticket_id) { r.bubble.setAttribute('data-ticket-ref', d.ticket_id); myTickets[d.ticket_id] = true; }
         if (d.label) {
-          var lab = document.createElement('small');
-          lab.className = 'source-label';
-          lab.textContent = d.label;
-          el.appendChild(document.createTextNode(' '));
-          el.appendChild(lab);
+          r.bubble.appendChild(document.createTextNode(' '));
+          r.bubble.appendChild(el('small', 'source-label', d.label));
         }
-        log.appendChild(el);
+        log.appendChild(r.row);
+        if (d.slots && d.slots.length) slotButtons(r.col, d.slots);
+        if (d.status === 'urgent') {
+          var em = clinic.emergency_phone || clinic.emergency || clinic.phone;
+          if (em) callButton(r.col, em, 'Call ' + em);
+        }
         if (d.last_message_id) lastId = Math.max(lastId, Number(d.last_message_id));
       })
       .catch(function () {
         typing.remove();
-        log.appendChild(bubble('msg error-msg', 'Sorry, something went wrong on our side. Please try again, or call the clinic.'));
+        var r = botRow('Sorry, something went wrong on our side. Please try again, or call the clinic.', null, { extra: 'error-msg' });
+        r.bubble.classList.remove('bot-msg');
+        log.appendChild(r.row);
       })
       .then(function () {
         busy = false;
         scrollDown();
         if (!historyLoaded) loadHistory();
-        if (waiting.length) ask(waiting.shift());
+        if (waiting.length) { var next = waiting.shift(); ask(next[0], next[1]); }
       });
   }
 
@@ -122,7 +196,11 @@
             addStaff(m, myTickets[m.ticket_id] ? log : historyBox);
           } else if (!shown[m.id]) {
             shown[m.id] = true;
-            historyBox.appendChild(bubble(m.sender === 'patient' ? 'msg user-msg' : 'msg bot-msg', m.text));
+            if (m.sender === 'patient') historyBox.appendChild(userRow(m.text, m.created_at));
+            else {
+              var confirmed = /^Your appointment is confirmed\./.test(m.text);
+              historyBox.appendChild(botRow(m.text, m.created_at, { extra: confirmed ? 'confirm-card' : '' }).row);
+            }
           }
         });
       })
@@ -146,10 +224,24 @@
   }
   setInterval(poll, 3000);
 
-  // ---- clinic name in the header ----
+  // ---- clinic name, initials and the call / WhatsApp buttons in the header ----
+  function initialsOf(name) {
+    var words = String(name || '').replace(/[^A-Za-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w && !/^(dental|clinic|the|of|and|dubai)$/i.test(w); });
+    var s = words.slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+    return s || 'FD';
+  }
   fetch('/api/clinic?region=' + region).then(function (r) { return r.json(); }).then(function (d) {
-    var name = d && d.data && d.data.clinic && d.data.clinic.name;
-    if (name) { document.getElementById('clinic-name').textContent = name; document.title = name + ' | Front Desk'; }
+    clinic = (d && d.data && d.data.clinic) || {};
+    if (clinic.name) { document.getElementById('clinic-name').textContent = clinic.name; document.title = clinic.name + ' | Front Desk'; }
+    initials = initialsOf(clinic.name);
+    document.getElementById('clinic-avatar').textContent = initials;
+    Array.prototype.forEach.call(document.querySelectorAll('.avatar:not(.avatar-staff)'), function (a) { a.textContent = initials; });
+    var call = document.getElementById('call-clinic');
+    var wa = document.getElementById('whatsapp-clinic');
+    var tel = window.FDPhone && clinic.phone ? window.FDPhone.tel(clinic.phone, region) : '';
+    var w = window.FDPhone && (clinic.whatsapp || clinic.phone) ? window.FDPhone.wa(clinic.whatsapp || clinic.phone, region) : '';
+    if (tel) { call.href = tel; call.hidden = false; call.setAttribute('aria-label', 'Call ' + clinic.phone); }
+    if (w) { wa.href = w; wa.hidden = false; }
   }).catch(function () {});
 
   // ---- light and dark ----
@@ -176,7 +268,7 @@
       try { window.localStorage.setItem(patientKey, patient); } catch (e) {}
       lastId = 0; myTickets = {}; shown = {}; waiting = [];
       historyBox.textContent = '';
-      Array.prototype.slice.call(log.querySelectorAll('.msg')).forEach(function (m) { m.remove(); });
+      Array.prototype.slice.call(log.querySelectorAll('.row')).forEach(function (m) { m.remove(); });
       if (params.get('patient') || params.get('q')) window.history.replaceState(null, '', window.location.pathname);
     });
   }
