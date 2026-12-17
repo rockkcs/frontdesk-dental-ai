@@ -452,3 +452,17 @@ test('Dubai keeps checking UAE numbers even if the clinic lists an Indian contac
   assert.ok(answer('Raj 9845231881', d, { openBooking: ob }).text.includes('valid UAE phone number'));
   assert.ok(answer('Raj 050 123 4567', d, { openBooking: ob }).text.startsWith('Your appointment is confirmed.'));
 });
+
+// Asking to book again while times are on offer shows the time buttons again.
+{
+  const E = require('../lib/engine');
+  const data = require('../data/clinic-data.json');
+  const first = E.answer('I want to book an appointment', data, {});
+  const ob = { id: 7, state: 'slots_offered', slots: first.booking.slots };
+  const again = E.answer('I want to book an appointment', data, { openBooking: ob });
+  if (!(again.booking && again.booking.state === 'slots_offered' && again.booking.slots.slots.length)) { console.error('FAIL: buttons on second booking ask'); process.exitCode = 1; }
+  else console.log('ok - second booking ask keeps the time buttons');
+  const ok = E.answer('ok', data, { openBooking: ob });
+  if (!(ok.booking && ok.booking.slots.slots.length)) { console.error('FAIL: buttons after ok'); process.exitCode = 1; }
+  else console.log('ok - "ok" keeps the time buttons');
+}
